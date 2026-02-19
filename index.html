@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>3D Tetris — Cube Drop</title>
+    <meta name="description"
+        content="A stunning 3D Tetris game with customizable grids, three texture modes, and GPU-accelerated rendering. Play classic Tetris reimagined in three dimensions.">
+    <meta name="keywords" content="3D Tetris, WebGL, Three.js, puzzle game, browser game">
+    <meta name="theme-color" content="#000000">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        }
+    }
+    </script>
+</head>
+
+<body>
+    <!-- Loading Screen -->
+    <div id="loading-screen">
+        <div class="loader-content">
+            <div class="cube-loader">
+                <div class="cube-face front"></div>
+                <div class="cube-face back"></div>
+                <div class="cube-face right"></div>
+                <div class="cube-face left"></div>
+                <div class="cube-face top"></div>
+                <div class="cube-face bottom"></div>
+            </div>
+            <h1 class="loader-title">CUBE DROP</h1>
+            <p class="loader-subtitle">Loading 3D Engine...</p>
+            <div class="loader-bar">
+                <div class="loader-bar-fill" id="loader-progress"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Menu -->
+    <div id="main-menu" class="hidden">
+        <div class="menu-backdrop"></div>
+        <div class="menu-container">
+            <div class="menu-header">
+                <h1 class="game-title">CUBE<span class="title-accent">DROP</span></h1>
+                <p class="game-subtitle">3D TETRIS REIMAGINED</p>
+            </div>
+
+            <div class="menu-sections">
+                <!-- Grid Configuration -->
+                <div class="menu-section" id="grid-config-section">
+                    <h2 class="section-title"><span class="section-icon">⬡</span> Grid Configuration</h2>
+                    <div class="grid-config">
+                        <div class="config-row">
+                            <label for="grid-width">Width (X)</label>
+                            <div class="slider-group">
+                                <input type="range" id="grid-width" min="4" max="12" value="6" class="config-slider">
+                                <span class="slider-value" id="grid-width-val">6</span>
+                            </div>
+                        </div>
+                        <div class="config-row">
+                            <label for="grid-height">Height (Y)</label>
+                            <div class="slider-group">
+                                <input type="range" id="grid-height" min="8" max="24" value="16" class="config-slider">
+                                <span class="slider-value" id="grid-height-val">16</span>
+                            </div>
+                        </div>
+                        <div class="config-row">
+                            <label for="grid-depth">Depth (Z)</label>
+                            <div class="slider-group">
+                                <input type="range" id="grid-depth" min="4" max="12" value="6" class="config-slider">
+                                <span class="slider-value" id="grid-depth-val">6</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Visual Settings -->
+                <div class="menu-section" id="visual-settings-section">
+                    <h2 class="section-title"><span class="section-icon">◈</span> Visual Settings</h2>
+                    <div class="visual-config">
+                        <div class="config-row">
+                            <label for="grid-color">Grid Color</label>
+                            <div class="color-picker-group">
+                                <input type="color" id="grid-color" value="#00ffcc" class="color-picker">
+                                <span class="color-value" id="grid-color-val">#00ffcc</span>
+                            </div>
+                        </div>
+                        <div class="config-row">
+                            <label>Texture Mode</label>
+                            <div class="texture-selector">
+                                <button class="texture-btn active" data-texture="classic" id="btn-texture-classic">
+                                    <span class="texture-icon">▦</span>
+                                    <span class="texture-label">Classic</span>
+                                </button>
+                                <button class="texture-btn" data-texture="blocky" id="btn-texture-blocky">
+                                    <span class="texture-icon">▧</span>
+                                    <span class="texture-label">Blocky</span>
+                                </button>
+                                <button class="texture-btn" data-texture="jelly" id="btn-texture-jelly">
+                                    <span class="texture-icon">◉</span>
+                                    <span class="texture-label">Jelly</span>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="config-row">
+                            <label>Color Mode</label>
+                            <div class="texture-selector">
+                                <button class="texture-btn active" data-colormode="classic" id="btn-color-classic">
+                                    <span class="texture-icon">🎨</span>
+                                    <span class="texture-label">Classic</span>
+                                </button>
+                                <button class="texture-btn" data-colormode="gradient" id="btn-color-gradient">
+                                    <span class="texture-icon">🌈</span>
+                                    <span class="texture-label">Gradient</span>
+                                </button>
+                                <button class="texture-btn" data-colormode="random" id="btn-color-random">
+                                    <span class="texture-icon">🎲</span>
+                                    <span class="texture-label">Random</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Performance -->
+                <div class="menu-section" id="performance-section">
+                    <h2 class="section-title"><span class="section-icon">⚡</span> Performance</h2>
+                    <div class="perf-config">
+                        <div class="config-row">
+                            <label for="gpu-toggle">GPU Acceleration</label>
+                            <div class="toggle-group">
+                                <label class="toggle-switch">
+                                    <input type="checkbox" id="gpu-toggle" checked>
+                                    <span class="toggle-slider"></span>
+                                </label>
+                                <span class="gpu-status" id="gpu-status">Detecting...</span>
+                            </div>
+                        </div>
+                        <div class="config-row">
+                            <label for="ipad-mode">Touch Controls</label>
+                            <div class="toggle-group">
+                                <label class="toggle-switch">
+                                    <input type="checkbox" id="ipad-mode">
+                                    <span class="toggle-slider"></span>
+                                </label>
+                                <span class="toggle-label">iPad Mode</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="menu-actions">
+                <button id="btn-start-game" class="btn-primary">
+                    <span class="btn-glow"></span>
+                    <span class="btn-text">START GAME</span>
+                </button>
+                <div class="high-score-display">
+                    <span class="hs-label">HIGH SCORE</span>
+                    <span class="hs-value" id="menu-high-score">0</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Canvas Container -->
+    <div id="game-container">
+        <canvas id="game-canvas"></canvas>
+
+        <!-- HUD Overlay -->
+        <div id="hud" class="hidden">
+            <div class="hud-top-left">
+                <div class="hud-score">
+                    <span class="hud-label">SCORE</span>
+                    <span class="hud-value" id="hud-score">0</span>
+                </div>
+                <div class="hud-level">
+                    <span class="hud-label">LEVEL</span>
+                    <span class="hud-value" id="hud-level">1</span>
+                </div>
+                <div class="hud-lines">
+                    <span class="hud-label">LAYERS</span>
+                    <span class="hud-value" id="hud-lines">0</span>
+                </div>
+            </div>
+
+            <div class="hud-top-right">
+                <div class="hud-next">
+                    <span class="hud-label">NEXT</span>
+                    <canvas id="next-piece-canvas" width="120" height="120"></canvas>
+                </div>
+                <div class="hud-fps" id="hud-fps">
+                    <span class="fps-value">60</span>
+                    <span class="fps-label">FPS</span>
+                </div>
+                <button id="btn-help-ingame" class="hud-btn hud-help-btn" title="Controls Help (?)">?</button>
+                <button id="btn-reset-camera" class="hud-btn hud-help-btn" title="Reset Camera (C)">⌂</button>
+            </div>
+
+            <div class="hud-top-center">
+                <button id="btn-undo" class="hud-btn" title="Undo (Ctrl+Z)">↶</button>
+                <button id="btn-pause" class="hud-btn" title="Freeze / Think (F)">⏸</button>
+                <button id="btn-settings-ingame" class="hud-btn" title="Settings">⚙</button>
+            </div>
+        </div>
+
+        <!-- Touch Controls (iPad Mode) -->
+        <div id="touch-controls" class="hidden">
+            <div class="touch-dpad">
+                <button class="touch-btn touch-up" data-action="move-forward" id="touch-forward">▲</button>
+                <button class="touch-btn touch-left" data-action="move-left" id="touch-left">◄</button>
+                <button class="touch-btn touch-center" data-action="hard-drop" id="touch-drop">⬇</button>
+                <button class="touch-btn touch-right" data-action="move-right" id="touch-right">►</button>
+                <button class="touch-btn touch-down" data-action="move-back" id="touch-back">▼</button>
+            </div>
+            <div class="touch-actions">
+                <button class="touch-btn touch-rotate-x" data-action="rotate-x" id="touch-rotate-x">↻X</button>
+                <button class="touch-btn touch-rotate-y" data-action="rotate-y" id="touch-rotate-y">↻Y</button>
+                <button class="touch-btn touch-rotate-z" data-action="rotate-z" id="touch-rotate-z">↻Z</button>
+                <button class="touch-btn touch-soft-drop" data-action="soft-drop" id="touch-soft-drop">⏬</button>
+            </div>
+        </div>
+
+        <!-- Pause Overlay -->
+        <div id="pause-overlay" class="hidden">
+            <div class="pause-content">
+                <h2 class="pause-title">PAUSED</h2>
+                <div class="pause-actions">
+                    <button id="btn-resume" class="btn-secondary">RESUME</button>
+                    <button id="btn-restart" class="btn-secondary">RESTART</button>
+                    <button id="btn-quit" class="btn-secondary">QUIT TO MENU</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Game Over Overlay -->
+        <div id="gameover-overlay" class="hidden">
+            <div class="gameover-content">
+                <h2 class="gameover-title">GAME OVER</h2>
+                <div class="gameover-stats">
+                    <div class="stat-row">
+                        <span class="stat-label">FINAL SCORE</span>
+                        <span class="stat-value" id="final-score">0</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="stat-label">LEVEL REACHED</span>
+                        <span class="stat-value" id="final-level">1</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="stat-label">LAYERS CLEARED</span>
+                        <span class="stat-value" id="final-lines">0</span>
+                    </div>
+                    <div class="stat-row highlight">
+                        <span class="stat-label">HIGH SCORE</span>
+                        <span class="stat-value" id="final-high-score">0</span>
+                    </div>
+                </div>
+                <div class="gameover-actions">
+                    <button id="btn-play-again" class="btn-primary">
+                        <span class="btn-glow"></span>
+                        <span class="btn-text">PLAY AGAIN</span>
+                    </button>
+                    <button id="btn-menu" class="btn-secondary">MAIN MENU</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Controls Help -->
+    <div id="controls-help" class="hidden">
+        <div class="controls-content">
+            <h3>Controls</h3>
+            <div class="control-list">
+                <div class="control-item"><kbd>W</kbd><kbd>↑</kbd> Move Forward</div>
+                <div class="control-item"><kbd>S</kbd><kbd>↓</kbd> Move Back</div>
+                <div class="control-item"><kbd>A</kbd><kbd>←</kbd> Move Left</div>
+                <div class="control-item"><kbd>D</kbd><kbd>→</kbd> Move Right</div>
+                <div class="control-item"><kbd>Q</kbd> Rotate X-axis</div>
+                <div class="control-item"><kbd>E</kbd> Rotate Y-axis</div>
+                <div class="control-item"><kbd>R</kbd> Rotate Z-axis</div>
+                <div class="control-item"><kbd>Space</kbd> Hard Drop</div>
+                <div class="control-item"><kbd>Shift</kbd> Soft Drop</div>
+                <div class="control-item"><kbd>F</kbd> Freeze / Think</div>
+                <div class="control-item"><kbd>C</kbd> Reset Camera</div>
+                <div class="control-item"><kbd>Esc</kbd> Pause Menu</div>
+                <div class="control-item"><kbd>Mouse</kbd> Orbit Camera</div>
+            </div>
+            <button id="btn-close-help" class="btn-secondary">GOT IT</button>
+        </div>
+    </div>
+
+    <script type="module" src="js/main.js"></script>
+</body>
+
+</html>
