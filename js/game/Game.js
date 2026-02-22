@@ -525,22 +525,35 @@ export class Game {
      * Update the 3D visual of the current falling piece
      */
     _updateCurrentPieceVisual() {
-        // Clear current group
-        while (this.currentPieceGroup.children.length > 0) {
-            const child = this.currentPieceGroup.children[0];
-            this.currentPieceGroup.remove(child);
-            if (child.material) child.material.dispose();
+        // Clear current group with optimized disposal
+        if (this.currentPieceGroup.children.length > 0) {
+            const materialsToDispose = new Set();
+            while (this.currentPieceGroup.children.length > 0) {
+                const child = this.currentPieceGroup.children[0];
+                this.currentPieceGroup.remove(child);
+                if (child.material) materialsToDispose.add(child.material);
+            }
+            materialsToDispose.forEach(mat => mat.dispose());
         }
 
         if (!this.currentPiece) return;
 
         const positions = this.currentPiece.getWorldPositions();
+        // createBlockMaterial already returns a clone, no need to clone again for each block
         const material = this.textureManager.createBlockMaterial(
             this.currentPiece.colorIndex, this.scoreManager.level
         );
 
+        // Pre-create edge material if needed
+        let edgeMat = null;
+        if (this.config.textureMode === TEXTURE_MODES.CLASSIC) {
+            edgeMat = this.textureManager.createEdgeMaterial(
+                this.currentPiece.colorIndex, this.scoreManager.level
+            );
+        }
+
         for (const [x, y, z] of positions) {
-            const mesh = new THREE.Mesh(this.blockGeometry, material.clone());
+            const mesh = new THREE.Mesh(this.blockGeometry, material);
             mesh.position.set(x + 0.5, this._toWorldY(y) - 0.5, z + 0.5);
             if (this.config.textureMode !== TEXTURE_MODES.CLASSIC) {
                 mesh.castShadow = true;
@@ -548,10 +561,7 @@ export class Game {
             this.currentPieceGroup.add(mesh);
 
             // Add edges for definition
-            if (this.config.textureMode === TEXTURE_MODES.CLASSIC) {
-                const edgeMat = this.textureManager.createEdgeMaterial(
-                    this.currentPiece.colorIndex, this.scoreManager.level
-                );
+            if (edgeMat) {
                 const edges = new THREE.LineSegments(this.blockEdgesGeometry, edgeMat);
                 edges.position.copy(mesh.position);
                 this.currentPieceGroup.add(edges);
@@ -563,11 +573,15 @@ export class Game {
      * Update ghost piece (drop preview)
      */
     _updateGhostPiece() {
-        // Clear ghost group
-        while (this.ghostPieceGroup.children.length > 0) {
-            const child = this.ghostPieceGroup.children[0];
-            this.ghostPieceGroup.remove(child);
-            if (child.material) child.material.dispose();
+        // Clear ghost group with optimized disposal
+        if (this.ghostPieceGroup.children.length > 0) {
+            const materialsToDispose = new Set();
+            while (this.ghostPieceGroup.children.length > 0) {
+                const child = this.ghostPieceGroup.children[0];
+                this.ghostPieceGroup.remove(child);
+                if (child.material) materialsToDispose.add(child.material);
+            }
+            materialsToDispose.forEach(mat => mat.dispose());
         }
 
         if (!this.currentPiece) return;
@@ -581,7 +595,7 @@ export class Game {
 
         const positions = this.currentPiece.getWorldPositions();
         for (const [x, y, z] of positions) {
-            const mesh = new THREE.Mesh(this.blockGeometry, ghostMaterial.clone());
+            const mesh = new THREE.Mesh(this.blockGeometry, ghostMaterial);
             mesh.position.set(x + 0.5, this._toWorldY(y + dropDistance) - 0.5, z + 0.5);
             this.ghostPieceGroup.add(mesh);
         }
@@ -591,17 +605,30 @@ export class Game {
      * Rebuild all placed blocks visual from grid data
      */
     _updatePlacedBlocksVisual() {
-        // Clear existing
-        while (this.blocksGroup.children.length > 0) {
-            const child = this.blocksGroup.children[0];
-            this.blocksGroup.remove(child);
-            if (child.material) child.material.dispose();
+        // Clear existing with optimized disposal
+        if (this.blocksGroup.children.length > 0) {
+            const materialsToDispose = new Set();
+            while (this.blocksGroup.children.length > 0) {
+                const child = this.blocksGroup.children[0];
+                this.blocksGroup.remove(child);
+                if (child.material) materialsToDispose.add(child.material);
+            }
+            materialsToDispose.forEach(mat => mat.dispose());
         }
 
         const filledCells = this.grid.getFilledCells();
+        const materialCache = new Map();
+        const edgeMaterialCache = new Map();
 
         for (const cell of filledCells) {
-            const material = this.textureManager.createBlockMaterial(cell.colorIndex, cell.level);
+            const cacheKey = `${cell.colorIndex}_${cell.level}`;
+
+            let material = materialCache.get(cacheKey);
+            if (!material) {
+                material = this.textureManager.createBlockMaterial(cell.colorIndex, cell.level);
+                materialCache.set(cacheKey, material);
+            }
+
             const mesh = new THREE.Mesh(this.blockGeometry, material);
             mesh.position.set(cell.x + 0.5, this._toWorldY(cell.y) - 0.5, cell.z + 0.5);
             if (this.config.textureMode !== TEXTURE_MODES.CLASSIC) {
@@ -612,7 +639,11 @@ export class Game {
 
             // Add edges for classic mode
             if (this.config.textureMode === TEXTURE_MODES.CLASSIC) {
-                const edgeMat = this.textureManager.createEdgeMaterial(cell.colorIndex, cell.level);
+                let edgeMat = edgeMaterialCache.get(cacheKey);
+                if (!edgeMat) {
+                    edgeMat = this.textureManager.createEdgeMaterial(cell.colorIndex, cell.level);
+                    edgeMaterialCache.set(cacheKey, edgeMat);
+                }
                 const edges = new THREE.LineSegments(this.blockEdgesGeometry, edgeMat);
                 edges.position.copy(mesh.position);
                 this.blocksGroup.add(edges);
